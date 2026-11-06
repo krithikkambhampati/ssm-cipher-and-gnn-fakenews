@@ -1,8 +1,29 @@
 [project]
-name = "a3-boilerplate"
+name = "anlp-a3"
 version = "0.1.0"
-description = "Add your description here"
+description = "ANLP A3"
 readme = "README.md"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "torch>=2.9.0",
+    "torch-geometric>=2.7.0",
+    "numpy>=2.3",
+    "scipy>=1.16",
+    "pyyaml>=6.0.3",
+    "rapidfuzz>=3.14",
+    "wandb>=0.22",
+    "huggingface-hub>=0.35",
+]
 
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu126", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true

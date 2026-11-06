@@ -1,0 +1,12 @@
+roll_number: "2024101086"
+primary: hybrid
+source: hub
+hub_repo: a3
+heldout_dir: data/part1/heldout
+splits: [validation, test]
+decode_batch_tokens: 32768
+models:
+  transformer: part1/transformer
+  mamba: part1/mamba
+  deltanet: part1/deltanet
+  hybrid: part1/hybrid

@@ -1,0 +1,53 @@
+{
+  "arch": "deltanet",
+  "name": "deltanet",
+  "params": 4791232,
+  "flops_seq_len": 512,
+  "forward_flops": 5527154688,
+  "forward_flops_per_token": 10795224.0,
+  "measured_matmul_flops": 5325828096,
+  "analytic_recurrence_flops": 201326592,
+  "best_val_loss": 1.0229887514558214,
+  "best_step": 20000,
+  "train_tokens": 316405878,
+  "train_seconds": 1838.5453469753265,
+  "inference_peak_gib": 0.33054113388061523,
+  "results": {
+    "validation": {
+      "char_accuracy": 0.0783826410667711,
+      "word_accuracy": 0.024222742491755406,
+      "precision": 0.03808935777296872,
+      "recall": 0.036908812429130584,
+      "f1": 0.03252141556298722,
+      "levenshtein": 674.532523850824,
+      "cer": 0.7465861846191358,
+      "exact_match": 0.0,
+      "char_accuracy_by_position": {
+        "0-64": 0.07231931549244493,
+        "64-256": 0.07664484500642693,
+        "256-end": 0.07887388290878296
+      },
+      "num_sequences": 1153,
+      "skipped_misaligned": 0,
+      "decode_seconds": 97.49496078491211
+    },
+    "test": {
+      "char_accuracy": 0.07771749240933443,
+      "word_accuracy": 0.023321162657502864,
+      "precision": 0.03575365924565993,
+      "recall": 0.03666741883283854,
+      "f1": 0.03224296749303506,
+      "levenshtein": 665.5151745068285,
+      "cer": 0.7485266684530403,
+      "exact_match": 0.0,
+      "char_accuracy_by_position": {
+        "0-64": 0.07328806445865421,
+        "64-256": 0.07574134552580013,
+        "256-end": 0.0781652386099895
+      },
+      "num_sequences": 1318,
+      "skipped_misaligned": 0,
+      "decode_seconds": 107.86129689216614
+    }
+  }
+}

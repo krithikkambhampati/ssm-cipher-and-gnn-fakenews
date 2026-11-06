@@ -1,0 +1,41 @@
+data:
+  root: data/part2
+  name: gossipcop
+seeds: [0, 1, 2, 3, 4]
+train:
+  epochs: 100
+  batch_size: 128
+  lr: 0.001
+  weight_decay: 0.0005
+model:
+  hidden: 128
+  layers: 2
+  dropout: 0.3
+  readout: max
+  root_concat: true
+  gat_heads: 4
+  gat_attention_dropout: 0.1
+  bigcn:
+    iterations: 2
+    p: 3.0
+    lam1: 1.0
+    lam2: 1.0
+    feature_graph_l1: 0.001
+  bian:
+    drop_edge: 0.2
+experiments:
+  part_a:
+    feature: bert
+    models: [mlp, gcn, sage, gat, bigcn]
+  part_b:
+    model: sage
+    features: [profile, spacy, bert, content]
+  extra:
+    feature: bert
+    models: [bigcn_bian]
+wandb:
+  enabled: true
+  project: anlp-a3-part2
+hub:
+  repo: a3
+  path: part2

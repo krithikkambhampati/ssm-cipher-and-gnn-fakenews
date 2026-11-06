@@ -1,0 +1,60 @@
+{
+  "part_a": {
+    "mlp": {
+      "accuracy": 0.729,
+      "precision": 0.7322,
+      "recall": 0.7263,
+      "f1": 0.7283
+    },
+    "gcn": {
+      "accuracy": 0.9342,
+      "precision": 0.9233,
+      "recall": 0.9476,
+      "f1": 0.9352
+    },
+    "sage": {
+      "accuracy": 0.9508,
+      "precision": 0.9467,
+      "recall": 0.9561,
+      "f1": 0.9512
+    },
+    "gat": {
+      "accuracy": 0.9455,
+      "precision": 0.9408,
+      "recall": 0.9513,
+      "f1": 0.9458
+    },
+    "bigcn": {
+      "accuracy": 0.9188,
+      "precision": 0.9186,
+      "recall": 0.9196,
+      "f1": 0.919
+    }
+  },
+  "part_b": {
+    "profile": {
+      "accuracy": 0.942,
+      "precision": 0.9201,
+      "recall": 0.9688,
+      "f1": 0.9437
+    },
+    "spacy": {
+      "accuracy": 0.9584,
+      "precision": 0.9509,
+      "recall": 0.9672,
+      "f1": 0.9589
+    },
+    "bert": {
+      "accuracy": 0.9508,
+      "precision": 0.9467,
+      "recall": 0.9561,
+      "f1": 0.9512
+    },
+    "content": {
+      "accuracy": 0.9722,
+      "precision": 0.9701,
+      "recall": 0.9745,
+      "f1": 0.9723
+    }
+  }
+}

@@ -1,4 +1,3 @@
-# Python-generated files
 __pycache__/
 *.py[oc]
 build/
@@ -6,6 +5,27 @@ dist/
 wheels/
 *.egg-info
 
-# Virtual environments
 .venv
+.env
+wandb/
 
+data/**
+!data/.gitkeep
+!data/part1/
+!data/part2/
+!data/part1/.gitkeep
+!data/part2/.gitkeep
+
+models/**
+!models/.gitkeep
+!models/part1/
+!models/part2/
+!models/part1/.gitkeep
+!models/part2/.gitkeep
+
+logs/**
+!logs/.gitkeep
+!logs/part1/
+!logs/part2/
+!logs/part1/.gitkeep
+!logs/part2/.gitkeep

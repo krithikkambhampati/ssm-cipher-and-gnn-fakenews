@@ -1,0 +1,46 @@
+{
+  "shape": {
+    "batch": 32,
+    "length": 512,
+    "d_inner": 512,
+    "d_state": 16
+  },
+  "gpu": "NVIDIA RTX 5000 Ada Generation",
+  "kernel_relative_errors": {
+    "y": 1.3987025226924743e-07,
+    "du": 1.440462682467114e-07,
+    "ddelta": 8.764802572613917e-08,
+    "dA": 8.651725238451036e-07,
+    "dB": 3.3161990131702623e-07,
+    "dC": 2.40473355006543e-07,
+    "dD": 4.822769028578477e-07
+  },
+  "kernel_timing": {
+    "torch": {
+      "fwd_bwd_ms": 490.84696397185326,
+      "peak_gib": 4.350686073303223
+    },
+    "triton": {
+      "fwd_bwd_ms": 6.862397491931915,
+      "peak_gib": 0.9152307510375977
+    }
+  },
+  "kernel_speedup": 71.52703767873247,
+  "model_check": {
+    "loss_torch": 3.6262898445129395,
+    "loss_triton": 3.626319408416748,
+    "max_param_grad_rel_error": 0.009569377638399601
+  },
+  "model_timing": {
+    "torch": {
+      "train_step_ms": 4460.180112471183,
+      "peak_gib": 17.28194236755371
+    },
+    "triton": {
+      "train_step_ms": 91.74430867036183,
+      "peak_gib": 8.565635681152344
+    }
+  },
+  "model_speedup": 48.61533295211425,
+  "passed": true
+}

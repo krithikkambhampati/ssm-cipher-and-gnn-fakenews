@@ -1,0 +1,38 @@
+arch: mamba
+run_name: mamba
+seed: 42
+data:
+  root: data/part1
+  noise_chars: "!'+,-./:;<=>?[]_{}"
+  max_len: 512
+  max_train_lines: null
+model:
+  d_model: 256
+  n_layers: 11
+  d_state: 16
+  scan: torch
+  expand: 2
+  d_conv: 4
+  dropout: 0.1
+train:
+  max_steps: 20000
+  batch_tokens: 16384
+  lr: 0.001
+  min_lr_ratio: 0.1
+  weight_decay: 0.1
+  warmup_steps: 1000
+  grad_clip: 1.0
+  log_every: 50
+  eval_every: 1000
+  eval_batches: null
+  bf16: true
+  compile: false
+eval:
+  max_eval_lines: null
+  decode_batch_tokens: 32768
+wandb:
+  enabled: true
+  project: anlp-a3-part1
+hub:
+  repo: a3
+  path: part1/mamba
