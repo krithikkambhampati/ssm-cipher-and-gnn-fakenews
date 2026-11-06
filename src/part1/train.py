@@ -179,7 +179,10 @@ def main():
         run.summary.update({"params": n_params, "forward_flops_per_token": flops["forward_flops_per_token"], "inference_peak_gib": peak})
         run.finish()
     if args.push:
-        print("pushed", push_folder_to_hub(ckpt_dir, cfg["hub"]["repo"], cfg["hub"]["path"]))
+        try:
+            print("pushed", push_folder_to_hub(ckpt_dir, cfg["hub"]["repo"], cfg["hub"]["path"]))
+        except Exception as error:
+            print(f"push to HuggingFace failed: {error}")
 
 
 if __name__ == "__main__":

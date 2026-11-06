@@ -20,7 +20,11 @@ else
 fi
 echo "mamba scan backend: ${SCAN}"
 
-bash scripts/part2/test_gnn.sh --push
+if [ "${PUSH:-0}" = "1" ]; then
+  bash scripts/part2/test_gnn.sh --push
+else
+  bash scripts/part2/test_gnn.sh
+fi
 
 bash scripts/part1/test_training.sh
 

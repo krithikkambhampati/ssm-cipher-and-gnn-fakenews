@@ -141,7 +141,10 @@ def main():
     write_json(ROOT / "results" / "part2" / f"summary{suffix}.json", {"seeds": seeds, "config": cfg, "results": summary})
     print(json.dumps(results, indent=2))
     if args.push:
-        print("pushed", push_folder_to_hub(ROOT / "models" / "part2", cfg["hub"]["repo"], cfg["hub"]["path"]))
+        try:
+            print("pushed", push_folder_to_hub(ROOT / "models" / "part2", cfg["hub"]["repo"], cfg["hub"]["path"]))
+        except Exception as error:
+            print(f"push to HuggingFace failed: {error}")
 
 
 if __name__ == "__main__":

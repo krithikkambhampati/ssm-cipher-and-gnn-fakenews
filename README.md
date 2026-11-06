@@ -16,7 +16,8 @@ bash scripts/part1/test_assn.sh --source local
 ```
 
 ```bash
-SCAN=triton bash scripts/part1/test_training.sh
+bash scripts/part1/test_training.sh
+PUSH=1 bash scripts/part1/test_training.sh
 bash scripts/part1/check_triton.sh
 ```
 
