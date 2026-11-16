@@ -9,12 +9,15 @@ from src.part1.data import load_split
 from src.part1.inference import decode_rows, load_checkpoint, resolve_model_dir, write_predictions
 from src.part1.metrics import decryption_metrics
 
+ALIASES = {"combo": "hybrid"}
+
 
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default=str(ROOT / "config" / "part1" / "infer.yaml"))
     parser.add_argument("--heldout", action="store_true")
     parser.add_argument("--models", nargs="+")
+    parser.add_argument("--model", choices=["transformer", "mamba", "deltanet", "hybrid", "combo"])
     parser.add_argument("--source", choices=["hub", "local"])
     parser.add_argument("--max-lines", type=int)
     return parser.parse_args()
@@ -65,10 +68,11 @@ def main():
     cfg = load_config(args.config)
     device = get_device()
     source = args.source or cfg["source"]
+    chosen = [ALIASES.get(m, m) for m in ([args.model] if args.model else args.models or [])]
     if args.heldout:
-        run_heldout(cfg, (args.models or [cfg["primary"]])[0], source, device, args.max_lines)
+        run_heldout(cfg, (chosen or [cfg["primary"]])[0], source, device, args.max_lines)
     else:
-        run_eval(cfg, args.models or list(cfg["models"]), source, device, args.max_lines)
+        run_eval(cfg, chosen or list(cfg["models"]), source, device, args.max_lines)
 
 
 if __name__ == "__main__":

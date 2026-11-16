@@ -12,6 +12,7 @@ cp .env.example .env
 ```bash
 bash scripts/part1/test_assn.sh
 bash scripts/part1/test_assn.sh --heldout
+bash scripts/part1/test_assn.sh --heldout --model transformer
 bash scripts/part1/test_assn.sh --source local
 ```
 

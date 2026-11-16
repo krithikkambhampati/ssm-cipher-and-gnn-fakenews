@@ -1,5 +1,5 @@
 roll_number: "2024101086"
-primary: transformer
+primary: hybrid
 source: hub
 hub_repo: a3
 heldout_dir: data/part1/heldout

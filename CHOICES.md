@@ -53,7 +53,7 @@
 ### Inference and models
 - All checkpoints are in one HuggingFace repo, `krithik3001/a3`, in the subfolders `part1/<model>/` and `part2/`. `test_assn.sh` downloads from HuggingFace by default (`--source local` uses `models/part1/`).
 - Training never pushes to HuggingFace unless `PUSH=1` is set, so `test_training.sh` and `run_all.sh` run end to end without write access to the repo. If a push is requested and fails, the error is printed and training continues, because results and checkpoints are saved before the push.
-- `--heldout` reads `data/part1/heldout/cipher.jsonl`, decrypts it with the Transformer, my best model on test (`primary` in `config/part1/infer.yaml`; `--models <name>` picks another) and writes `output/part1/heldout_result_2024101086.jsonl`, one `{"id", "text"}` object per line.
+- `--heldout` reads `data/part1/heldout/cipher.jsonl`, decrypts it with the hybrid by default (`primary` in `config/part1/infer.yaml`; `--model transformer|mamba|deltanet|hybrid` picks another, and `combo` is accepted as another name for the hybrid) and writes `output/part1/heldout_result_2024101086.jsonl`, one `{"id", "text"}` object per line.
 
 ## Part B: GossipCop (UPFD)
 
