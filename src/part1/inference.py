@@ -39,7 +39,9 @@ def resolve_model_dir(arch, source, root, repo_name, subfolder):
 
 def decode_rows(model, meta, rows, device, batch_tokens=32768):
     cipher_vocab, plain_vocab = Vocab(meta["cipher_chars"]), Vocab(meta["plain_chars"])
-    max_len = meta["data"]["max_len"]
+    whole_lines = meta["data"].get("segments", "all") == "prefix"
+    max_len = max((len(c) for _, c, _ in rows), default=1) if whole_lines else meta["data"]["max_len"]
+    max_len = max(max_len, 1)
     segments = []
     for row, (_, cipher, _) in enumerate(rows):
         encoded = cipher_vocab.encode(cipher)

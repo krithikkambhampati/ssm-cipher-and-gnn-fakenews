@@ -7,8 +7,9 @@ from src.part1.layers import apply_rope, rope_frequencies
 
 
 class CausalSelfAttention(nn.Module):
-    def __init__(self, d_model, n_heads, dropout=0.0, rope_base=10000.0):
+    def __init__(self, d_model, n_heads, dropout=0.0, rope_base=10000.0, block_size=512):
         super().__init__()
+        self.block_size = block_size
         assert d_model % n_heads == 0
         self.n_heads = n_heads
         self.head_dim = d_model // n_heads
@@ -40,21 +41,29 @@ class CausalSelfAttention(nn.Module):
         length = x.shape[1]
         q, k, v = self._split(x)
         q, k = self._rotate(q, k, torch.arange(length, device=x.device))
-        mask = torch.ones(length, length, dtype=torch.bool, device=x.device).triu(1)
-        return self._merge(self._attend(q, k, v, mask))
+        outputs = []
+        for start in range(0, length, self.block_size):
+            end = min(start + self.block_size, length)
+            mask = torch.ones(end - start, end, dtype=torch.bool, device=x.device).triu(start + 1)
+            outputs.append(self._attend(q[:, :, start:end], k[:, :, :end], v[:, :, :end], mask))
+        return self._merge(torch.cat(outputs, dim=2))
 
     def init_state(self, batch, device, dtype):
-        empty = torch.zeros(batch, self.n_heads, 0, self.head_dim, device=device, dtype=dtype)
-        return empty, empty.clone()
+        empty = torch.zeros(batch, self.n_heads, 256, self.head_dim, device=device, dtype=dtype)
+        return empty, empty.clone(), 0
 
     def step(self, x, state):
-        k_cache, v_cache = state
+        k_cache, v_cache, length = state
+        if length == k_cache.shape[2]:
+            k_cache = torch.cat([k_cache, torch.zeros_like(k_cache)], dim=2)
+            v_cache = torch.cat([v_cache, torch.zeros_like(v_cache)], dim=2)
         q, k, v = self._split(x.unsqueeze(1))
-        q, k = self._rotate(q, k, torch.tensor([k_cache.shape[2]], device=x.device))
-        k_cache = torch.cat([k_cache, k.to(k_cache.dtype)], dim=2)
-        v_cache = torch.cat([v_cache, v.to(v_cache.dtype)], dim=2)
-        y = self._merge(self._attend(q, k_cache.to(q.dtype), v_cache.to(q.dtype), None))
-        return y.squeeze(1), (k_cache, v_cache)
+        q, k = self._rotate(q, k, torch.tensor([length], device=x.device))
+        k_cache[:, :, length] = k[:, :, 0].to(k_cache.dtype)
+        v_cache[:, :, length] = v[:, :, 0].to(v_cache.dtype)
+        keys, values = k_cache[:, :, : length + 1], v_cache[:, :, : length + 1]
+        y = self._merge(self._attend(q, keys.to(q.dtype), values.to(q.dtype), None))
+        return y.squeeze(1), (k_cache, v_cache, length + 1)
 
     def recurrence_flops_per_token(self, seq_len):
         return 0

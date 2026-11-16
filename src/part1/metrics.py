@@ -4,7 +4,7 @@ import torch
 from rapidfuzz.distance import Levenshtein
 from torch.utils.flop_counter import FlopCounterMode
 
-POSITION_BUCKETS = ((0, 64), (64, 256), (256, None))
+POSITION_BUCKETS = ((0, 64), (64, 256), (256, 1024), (1024, 4096), (4096, None))
 
 
 def bucket_of(i):
@@ -12,11 +12,12 @@ def bucket_of(i):
 
 
 def decryption_metrics(predictions, references):
-    char_match = char_total = word_match = word_total = exact = edit_total = ref_chars = 0
+    char_acc = word_acc = exact = edit_total = ref_chars = 0
     tp, fp, fn = Counter(), Counter(), Counter()
     bucket_match, bucket_total = Counter(), Counter()
     for pred, ref in zip(predictions, references):
         length = max(len(pred), len(ref))
+        line_match = 0
         for i in range(length):
             p = pred[i] if i < len(pred) else None
             r = ref[i] if i < len(ref) else None
@@ -25,16 +26,15 @@ def decryption_metrics(predictions, references):
             if p == r:
                 bucket_match[bucket] += 1
                 tp[r] += 1
-                char_match += 1
+                line_match += 1
                 continue
             if p is not None:
                 fp[p] += 1
             if r is not None:
                 fn[r] += 1
-        char_total += length
+        char_acc += line_match / max(length, 1)
         pred_words, ref_words = pred.split(" "), ref.split(" ")
-        word_match += sum(a == b for a, b in zip(pred_words, ref_words))
-        word_total += max(len(pred_words), len(ref_words))
+        word_acc += sum(a == b for a, b in zip(pred_words, ref_words)) / max(len(pred_words), len(ref_words))
         exact += pred == ref
         edit_total += Levenshtein.distance(pred, ref)
         ref_chars += len(ref)
@@ -48,8 +48,8 @@ def decryption_metrics(predictions, references):
         f1 += 2 * p * r / (p + r) if p + r else 0.0
     n_classes, n = max(len(classes), 1), max(len(references), 1)
     return {
-        "char_accuracy": char_match / max(char_total, 1),
-        "word_accuracy": word_match / max(word_total, 1),
+        "char_accuracy": char_acc / n,
+        "word_accuracy": word_acc / n,
         "precision": precision / n_classes,
         "recall": recall / n_classes,
         "f1": f1 / n_classes,

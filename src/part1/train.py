@@ -1,6 +1,7 @@
 import argparse
 import json
 import math
+import resource
 import time
 from contextlib import nullcontext
 
@@ -22,7 +23,25 @@ def parse_args():
     parser.add_argument("--no-wandb", action="store_true")
     parser.add_argument("--push", action="store_true")
     parser.add_argument("--scan", choices=["torch", "triton"])
+    parser.add_argument("--fresh", action="store_true")
+    parser.add_argument("--max-mem-gb", type=float)
     return parser.parse_args()
+
+
+def memory_gb():
+    try:
+        rel = next(line.split(":", 2)[2].strip() for line in open("/proc/self/cgroup") if line.startswith("0::"))
+        return int(open(f"/sys/fs/cgroup{rel}/memory.current").read()) / 2**30
+    except (OSError, StopIteration, ValueError):
+        pass
+    try:
+        rel = next(line.split(":", 2)[2].strip() for line in open("/proc/self/cgroup") if ":memory:" in line)
+        return int(open(f"/sys/fs/cgroup/memory{rel}/memory.usage_in_bytes").read()) / 2**30
+    except (OSError, StopIteration, ValueError):
+        return int(open("/proc/self/statm").read().split()[1]) * resource.getpagesize() / 2**30
+
+
+RESTART_CODE = 3
 
 
 def build_meta(cfg):
@@ -34,7 +53,7 @@ def build_meta(cfg):
         "arch": cfg["arch"],
         "name": cfg.get("run_name", cfg["arch"]),
         "model": model_cfg,
-        "data": {"noise_chars": data["noise_chars"], "max_len": data["max_len"]},
+        "data": {"noise_chars": data["noise_chars"], "max_len": data["max_len"], "segments": data.get("segments", "all")},
         "cipher_chars": cipher_chars,
         "plain_chars": plain_chars,
     }
@@ -48,6 +67,16 @@ def param_groups(model, weight_decay):
         else:
             decay.append(param)
     return [{"params": decay, "weight_decay": weight_decay}, {"params": no_decay, "weight_decay": 0.0}]
+
+
+def pick_precision(train_cfg, device):
+    if device.type != "cuda" or not train_cfg.get("bf16", True):
+        return None
+    if torch.cuda.is_bf16_supported(including_emulation=False):
+        return torch.bfloat16
+    if torch.cuda.get_device_capability(device)[0] >= 7:
+        return torch.float16
+    return None
 
 
 def lr_at(step, train_cfg):
@@ -104,46 +133,97 @@ def main():
     cipher_vocab, plain_vocab = Vocab(meta["cipher_chars"]), Vocab(meta["plain_chars"])
     data_root = ROOT / cfg["data"]["root"]
     noise, max_len = meta["data"]["noise_chars"], meta["data"]["max_len"]
+    prefix_only = meta["data"]["segments"] == "prefix"
     max_lines = args.max_train_lines or cfg["data"].get("max_train_lines")
-    cache = data_root / "cache" / f"train_{max_lines or 'all'}.npz"
+    cache = data_root / "cache" / f"train_{max_lines or 'all'}_{(data_root / 'train' / 'cipher.jsonl').stat().st_size}.npz"
     train_corpus = EncodedCorpus.cached(cache, lambda: load_split(data_root / "train", noise, True, max_lines)[0], cipher_vocab, plain_vocab)
     val_corpus = EncodedCorpus.build(load_split(data_root / "validation", noise, True)[0], cipher_vocab, plain_vocab)
-    train_batches = SegmentBatcher(train_corpus, max_len, train_cfg["batch_tokens"], True, cfg.get("seed", 0))
-    val_batches = SegmentBatcher(val_corpus, max_len, train_cfg["batch_tokens"], False)
+    micro_tokens = train_cfg.get("micro_batch_tokens") or train_cfg["batch_tokens"]
+    accum = max(1, train_cfg["batch_tokens"] // micro_tokens)
+    train_batches = SegmentBatcher(train_corpus, max_len, micro_tokens, True, cfg.get("seed", 0), prefix_only=prefix_only)
+    val_batches = SegmentBatcher(val_corpus, max_len, micro_tokens, False, prefix_only=prefix_only)
 
     model = build_model(meta["model"]).to(device)
     n_params = count_parameters(model)
     flops = count_flops(model, max_len, device)
     forward = torch.compile(model) if train_cfg.get("compile", False) else model
     optimizer = torch.optim.AdamW(param_groups(model, train_cfg["weight_decay"]), lr=train_cfg["lr"], betas=(0.9, 0.95), fused=device.type == "cuda")
-    use_bf16 = train_cfg.get("bf16", True) and device.type == "cuda"
-    autocast = (lambda: torch.autocast("cuda", dtype=torch.bfloat16)) if use_bf16 else nullcontext
-
-    run = init_wandb(cfg["wandb"]["enabled"] and not args.no_wandb, cfg["wandb"]["project"], meta["name"], {**cfg, "params": n_params, **flops})
-    print(f"{meta['name']}: {n_params} params, {flops['forward_flops_per_token']:.3e} FLOPs/token, {int(train_corpus.lengths.sum())} train chars", flush=True)
+    amp_dtype = pick_precision(train_cfg, device)
+    autocast = (lambda: torch.autocast("cuda", dtype=amp_dtype)) if amp_dtype is not None else nullcontext
+    scaler = torch.amp.GradScaler("cuda", enabled=amp_dtype == torch.float16)
 
     ckpt_dir = ROOT / "models" / "part1" / meta["name"]
-    best_loss, tokens_seen, start = float("inf"), 0, time.time()
-    stream = train_batches.forever()
+    resume_path = ckpt_dir / "resume.pt"
+    best_loss, tokens_seen, first_step, consumed, prior_seconds, run_id = float("inf"), 0, 0, 0, 0.0, None
+    if resume_path.exists() and not args.fresh:
+        state = torch.load(resume_path, map_location="cpu", weights_only=False)
+        model.load_state_dict(state["model"])
+        optimizer.load_state_dict(state["optimizer"])
+        scaler.load_state_dict(state["scaler"])
+        best_loss, tokens_seen, first_step, consumed = state["best_loss"], state["tokens_seen"], state["step"], state["consumed"]
+        prior_seconds, run_id = state["train_seconds"], state.get("wandb_id")
+        torch.set_rng_state(state["rng_cpu"])
+        if device.type == "cuda" and state.get("rng_cuda") is not None:
+            torch.cuda.set_rng_state(state["rng_cuda"])
+        print(f"resumed from step {first_step}", flush=True)
+
+    run = init_wandb(cfg["wandb"]["enabled"] and not args.no_wandb, cfg["wandb"]["project"], meta["name"], {**cfg, "params": n_params, **flops}, run_id=run_id)
+    print(f"{meta['name']}: {n_params} params, {flops['forward_flops_per_token']:.3e} FLOPs/token, {int(train_corpus.lengths.sum())} train chars, precision {amp_dtype}, accum {accum}", flush=True)
+
+    def save_resume(next_step):
+        state = {
+            "model": model.state_dict(),
+            "optimizer": optimizer.state_dict(),
+            "scaler": scaler.state_dict(),
+            "step": next_step,
+            "consumed": consumed,
+            "best_loss": best_loss,
+            "tokens_seen": tokens_seen,
+            "train_seconds": time.time() - start,
+            "rng_cpu": torch.get_rng_state(),
+            "rng_cuda": torch.cuda.get_rng_state() if device.type == "cuda" else None,
+            "wandb_id": run.id if run else None,
+        }
+        ckpt_dir.mkdir(parents=True, exist_ok=True)
+        torch.save(state, resume_path.with_suffix(".tmp"))
+        resume_path.with_suffix(".tmp").replace(resume_path)
+
+    start = time.time() - prior_seconds
+    stream = train_batches.forever(skip=consumed)
     model.train()
-    for step in range(train_cfg["max_steps"]):
+    for step in range(first_step, train_cfg["max_steps"]):
         for group in optimizer.param_groups:
             group["lr"] = lr_at(step, train_cfg)
-        cipher, prev, target = (t.to(device, non_blocking=True) for t in next(stream))
-        with autocast():
-            logits = forward(cipher, prev)
-        loss = F.cross_entropy(logits.float().view(-1, logits.shape[-1]), target.view(-1), ignore_index=-100)
+        micro = [next(stream) for _ in range(accum)]
+        consumed += accum
+        step_tokens = sum(int((target != -100).sum()) for _, _, target in micro)
         optimizer.zero_grad(set_to_none=True)
-        loss.backward()
+        loss_value = 0.0
+        for cipher, prev, target in micro:
+            cipher, prev, target = cipher.to(device, non_blocking=True), prev.to(device, non_blocking=True), target.to(device, non_blocking=True)
+            with autocast():
+                logits = forward(cipher, prev)
+            loss = F.cross_entropy(logits.float().view(-1, logits.shape[-1]), target.view(-1), ignore_index=-100, reduction="sum") / max(step_tokens, 1)
+            scaler.scale(loss).backward()
+            loss_value += loss.item()
+        scaler.unscale_(optimizer)
         grad_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), train_cfg["grad_clip"])
-        optimizer.step()
-        tokens_seen += int((target != -100).sum())
+        scaler.step(optimizer)
+        scaler.update()
+        tokens_seen += step_tokens
         if step % train_cfg["log_every"] == 0:
             elapsed = time.time() - start
-            log = {"train/loss": loss.item(), "train/lr": optimizer.param_groups[0]["lr"], "train/grad_norm": grad_norm.item(), "train/tokens": tokens_seen, "train/tokens_per_sec": tokens_seen / max(elapsed, 1e-9)}
-            print(f"step {step} loss {log['train/loss']:.4f} tok/s {log['train/tokens_per_sec']:.0f}", flush=True)
+            log = {"train/loss": loss_value, "train/lr": optimizer.param_groups[0]["lr"], "train/grad_norm": grad_norm.item(), "train/tokens": tokens_seen, "train/tokens_per_sec": tokens_seen / max(elapsed, 1e-9)}
+            log["train/mem_gb"] = memory_gb()
+            print(f"step {step} loss {log['train/loss']:.4f} tok/s {log['train/tokens_per_sec']:.0f} mem {log['train/mem_gb']:.1f}GB", flush=True)
             if run:
                 run.log(log, step=step)
+            if args.max_mem_gb and log["train/mem_gb"] > args.max_mem_gb and step + 1 < train_cfg["max_steps"]:
+                save_resume(step + 1)
+                print(f"memory {log['train/mem_gb']:.1f}GB above {args.max_mem_gb}GB, saved state at step {step + 1}, restarting", flush=True)
+                if run:
+                    run.finish()
+                raise SystemExit(RESTART_CODE)
         if (step + 1) % train_cfg["eval_every"] == 0 or step + 1 == train_cfg["max_steps"]:
             val = teacher_forced_eval(model, val_batches, device, autocast, train_cfg.get("eval_batches"))
             print(f"step {step + 1} val {val}", flush=True)
@@ -152,6 +232,7 @@ def main():
             if val["loss"] < best_loss:
                 best_loss = val["loss"]
                 save_checkpoint(ckpt_dir, model, {**meta, "step": step + 1, "val_loss": best_loss})
+            save_resume(step + 1)
     train_seconds = time.time() - start
 
     model, meta = load_checkpoint(ckpt_dir, device)

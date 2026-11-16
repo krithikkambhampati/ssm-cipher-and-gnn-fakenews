@@ -1,5 +1,6 @@
 import torch
 import torch.nn as nn
+from torch.utils.checkpoint import checkpoint
 
 from src.part1.deltanet import DeltaNetMixer
 from src.part1.layers import RMSNorm, SwiGLU
@@ -36,7 +37,7 @@ class Block(nn.Module):
 def build_mixer(kind, cfg):
     d_model = cfg["d_model"]
     if kind == "transformer":
-        return CausalSelfAttention(d_model, cfg["n_heads"], cfg.get("dropout", 0.0), cfg.get("rope_base", 10000.0))
+        return CausalSelfAttention(d_model, cfg["n_heads"], cfg.get("dropout", 0.0), cfg.get("rope_base", 10000.0), cfg.get("attn_block", 512))
     if kind == "mamba":
         return MambaMixer(d_model, cfg.get("d_state", 16), cfg.get("expand", 2), cfg.get("d_conv", 4), cfg.get("dt_rank"), cfg.get("scan", "torch"))
     if kind == "deltanet":
@@ -72,7 +73,7 @@ class CipherDecoder(nn.Module):
     def forward(self, cipher, prev):
         x = self._embed(cipher, prev)
         for block in self.blocks:
-            x = block(x)
+            x = checkpoint(block, x, use_reentrant=False) if self.training and self.cfg.get("checkpoint", False) else block(x)
         return self.head(self.norm(x))
 
     def init_state(self, batch, device, dtype=torch.float32):

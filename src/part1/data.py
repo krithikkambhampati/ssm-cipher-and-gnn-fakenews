@@ -96,23 +96,23 @@ class EncodedCorpus:
         np.savez(path, cipher=corpus.cipher, plain=corpus.plain, offsets=corpus.offsets, lengths=corpus.lengths)
         return corpus
 
-    def segments(self, max_len):
+    def segments(self, max_len, prefix_only=False):
         starts, sizes = [], []
         for offset, length in zip(self.offsets.tolist(), self.lengths.tolist()):
-            for start in range(0, length, max_len):
+            for start in range(0, 1 if prefix_only else length, max_len):
                 starts.append(offset + start)
                 sizes.append(min(max_len, length - start))
         return np.array(starts, np.int64), np.array(sizes, np.int64)
 
 
 class SegmentBatcher:
-    def __init__(self, corpus, max_len, batch_tokens, shuffle=True, seed=0, pool_batches=64):
+    def __init__(self, corpus, max_len, batch_tokens, shuffle=True, seed=0, pool_batches=64, prefix_only=False):
         self.corpus = corpus
         self.batch_tokens = batch_tokens
         self.shuffle = shuffle
         self.rng = random.Random(seed)
         self.pool_batches = pool_batches
-        self.starts, self.sizes = corpus.segments(max_len)
+        self.starts, self.sizes = corpus.segments(max_len, prefix_only)
 
     def _batches(self):
         order = list(range(len(self.starts)))
@@ -152,6 +152,10 @@ class SegmentBatcher:
         for batch in self._batches():
             yield self.collate(batch)
 
-    def forever(self):
+    def forever(self, skip=0):
         while True:
-            yield from iter(self)
+            for batch in self._batches():
+                if skip:
+                    skip -= 1
+                    continue
+                yield self.collate(batch)

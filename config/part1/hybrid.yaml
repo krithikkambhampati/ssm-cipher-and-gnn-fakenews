@@ -4,7 +4,8 @@ seed: 42
 data:
   root: data/part1
   noise_chars: "!'+,-./:;<=>?[]_{}"
-  max_len: 512
+  max_len: 4096
+  segments: prefix
   max_train_lines: null
 model:
   pattern: MDMDMDMD
@@ -18,8 +19,9 @@ model:
   chunk_size: 64
   dropout: 0.1
 train:
-  max_steps: 20000
+  max_steps: 8000
   batch_tokens: 16384
+  micro_batch_tokens: 8192
   lr: 0.001
   min_lr_ratio: 0.1
   weight_decay: 0.1
@@ -32,7 +34,7 @@ train:
   compile: false
 eval:
   max_eval_lines: null
-  decode_batch_tokens: 32768
+  decode_batch_tokens: 131072
 wandb:
   enabled: true
   project: anlp-a3-part1

@@ -25,7 +25,7 @@ bash scripts/part1/check_triton.sh
 
 ```bash
 bash scripts/part2/test_gnn.sh
-bash scripts/part2/test_gnn.sh --ta
+bash scripts/part2/test_gnn.sh --rerun
 ```
 
 ## All

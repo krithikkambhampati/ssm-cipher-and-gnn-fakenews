@@ -52,7 +52,7 @@ def write_json(path, obj):
     path.write_text(json.dumps(obj, indent=2))
 
 
-def init_wandb(enabled, project, name, config, group=None):
+def init_wandb(enabled, project, name, config, group=None, run_id=None):
     if not enabled or not os.environ.get("WANDB_API_KEY"):
         return None
     import wandb
@@ -63,6 +63,8 @@ def init_wandb(enabled, project, name, config, group=None):
         name=name,
         group=group,
         config=config,
+        id=run_id,
+        resume="allow" if run_id else None,
         reinit="finish_previous",
     )
 
@@ -77,7 +79,7 @@ def push_folder_to_hub(folder, repo_name, path_in_repo):
     api = HfApi(token=os.environ.get("HF_TOKEN"))
     repo_id = hf_repo_id(repo_name)
     api.create_repo(repo_id, exist_ok=True, private=False)
-    api.upload_folder(folder_path=str(folder), repo_id=repo_id, path_in_repo=path_in_repo, ignore_patterns=[".gitkeep"])
+    api.upload_folder(folder_path=str(folder), repo_id=repo_id, path_in_repo=path_in_repo, ignore_patterns=[".gitkeep", "resume.pt"])
     return f"{repo_id}/{path_in_repo}"
 
 
