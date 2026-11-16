@@ -75,7 +75,7 @@
 - Adam, learning rate 1e-3, weight decay 5e-4, batch size 128, 100 epochs, seeds 0–4.
 - For every run, the checkpoint from the epoch with the best validation F1 is evaluated on the test set. I report the test mean ± standard deviation over the 5 seeds.
 - The feature ablation fixes GraphSAGE and every hyperparameter; only the input feature type changes (profile, spacy, bert, content).
-- `test_gnn.sh` writes `output/part2/results.json` (means, in the template format) and `results/part2/summary.json` (mean, std, per-seed values). With `--rerun` the files are `results_rerun.json` and `summary_rerun.json`, and checkpoints and W&B runs get a `_rerun` suffix, so the reported results are never overwritten.
+- `test_gnn.sh` writes `output/part2/results.json` (means, in the template format) and `results/part2/summary.json` (mean, std, per-seed values). With `--ta` the files are `results_ta.json` and `summary_ta.json`, and checkpoints and W&B runs get a `_ta` suffix, so the reported results are never overwritten.
 
 ## Environment
 - Python 3.14 managed with `uv` (`pyproject.toml`, `uv.lock`), torch with CUDA 12.6 wheels, torch-geometric, Triton.

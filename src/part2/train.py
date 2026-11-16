@@ -16,7 +16,7 @@ METRICS = ("accuracy", "precision", "recall", "f1")
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default=str(ROOT / "config" / "part2" / "gnn.yaml"))
-    parser.add_argument("--rerun", action="store_true")
+    parser.add_argument("--ta", action="store_true")
     parser.add_argument("--seeds", type=int, nargs="+")
     parser.add_argument("--epochs", type=int)
     parser.add_argument("--no-wandb", action="store_true")
@@ -120,7 +120,7 @@ def main():
     experiments = cfg["experiments"]
     use_wandb = cfg["wandb"]["enabled"] and not args.no_wandb
     data_root = ROOT / cfg["data"]["root"]
-    suffix = "_rerun" if args.rerun else ""
+    suffix = "_ta" if args.ta else ""
     summary, datasets = {}, {}
     for model_name, feature in jobs_from(experiments):
         if feature not in datasets:
